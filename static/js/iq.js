@@ -20,6 +20,18 @@ window.IQ = window.IQ || {};
       body: JSON.stringify(data)
     }).then(function (response) { return response.ok; }).catch(function () { return false; });
   };
+  // Send JSON with the CSRF token. Resolves to { ok, status, json } and never throws.
+  IQ.postJSON = function (url, data) {
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-CSRFToken': IQ.csrf() },
+      body: JSON.stringify(data)
+    }).then(function (response) {
+      return response.json().catch(function () { return {}; }).then(function (json) {
+        return { ok: response.ok, status: response.status, json: json };
+      });
+    }).catch(function () { return { ok: false, status: 0, json: {} }; });
+  };
 
   IQ.setTheme = function (value) {
     document.documentElement.setAttribute('data-theme', value);   // system, light, or dark

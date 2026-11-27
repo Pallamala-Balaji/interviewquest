@@ -74,7 +74,7 @@ def test_every_page_has_the_settings_panel_and_scripts(client):
 def test_scenes_have_a_listen_button(client):
     sign_up(client)
     assert "class='listen'" in client.get('/level/sql').data.decode()
-    assert "data-target='#scene-text'" in client.get('/level/sql/stage/1').data.decode()
+    assert "data-target='#bubbleText'" in client.get('/level/sql/stage/1').data.decode()
 
 
 @pytest.mark.parametrize('name', ['theme-init', 'iq', 'sound', 'narrate', 'settings', 'ui', 'world', 'hero', 'home'])

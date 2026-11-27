@@ -97,6 +97,7 @@ class Stage(db.Model):
     __table_args__ = (
         UniqueConstraint('level_id', 'order_no', name='uq_stages_level_order'),
         CheckConstraint("kind IN ('stage', 'mini_boss', 'main_boss')", name='ck_stages_kind'),
+        CheckConstraint("check_mode IN ('select', 'modify')", name='ck_stages_check_mode'),
     )
 
     id = db.Column(db.Integer, primary_key=True)
@@ -108,7 +109,23 @@ class Stage(db.Model):
     concept = db.Column(db.String(120), nullable=False)
     story = db.Column(db.Text, nullable=False)
     banner = db.Column(db.String(60), nullable=True)
+
+    # What the player sees and types (filled in from the seed files)
+    dialogue = db.Column(db.JSON, nullable=True)            # list of lines the guide says before the task
+    task = db.Column(db.Text, nullable=True)
+    tip = db.Column(db.String(200), nullable=True)
+    hints = db.Column(db.JSON, nullable=True)               # list of three hints, gentlest first
+    success_reply = db.Column(db.Text, nullable=True)
+    wrong_reply = db.Column(db.Text, nullable=True)
+    setup_sql = db.Column(db.Text, nullable=True)           # builds the practice tables
+    solution_sql = db.Column(db.Text, nullable=True)        # SERVER ONLY: never sent to the browser
+    verify_sql = db.Column(db.Text, nullable=True)          # SERVER ONLY: checks the tables after a change
+    check_mode = db.Column(db.String(10), nullable=False, default='select', server_default='select')
     is_active = db.Column(db.Boolean, nullable=False, default=True, server_default=true())
+
+    @property
+    def is_playable(self):
+        return self.kind == 'stage' and bool(self.task and self.setup_sql and self.solution_sql)
 
 
 class StageProgress(db.Model):
@@ -125,3 +142,17 @@ class StageProgress(db.Model):
     best_score = db.Column(db.Integer, nullable=False, default=0)
     stars = db.Column(db.Integer, nullable=False, default=0)
     updated_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow, onupdate=utcnow)
+
+class StageAttempt(db.Model):
+    __tablename__ = 'stage_attempts'
+    __table_args__ = (
+        CheckConstraint("status IN ('error', 'wrong', 'correct')", name='ck_stage_attempts_status'),
+        Index('ix_stage_attempts_user_stage', 'user_id', 'stage_id', 'created_at'),
+    )
+
+    id = db.Column(db.Integer, primary_key=True)
+    user_id = db.Column(db.Integer, db.ForeignKey('users.id', ondelete='CASCADE'), nullable=False)
+    stage_id = db.Column(db.Integer, db.ForeignKey('stages.id', ondelete='RESTRICT'), nullable=False)
+    submitted_text = db.Column(db.String(2000), nullable=False)
+    status = db.Column(db.String(10), nullable=False)
+    created_at = db.Column(db.DateTime(timezone=True), nullable=False, default=utcnow)

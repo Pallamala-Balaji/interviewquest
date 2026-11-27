@@ -1,4 +1,5 @@
 from functools import wraps
+from services.sql_grader import describe_schema
 
 from flask import Blueprint, abort, flash, redirect, render_template, url_for
 from flask_login import current_user, login_required
@@ -108,8 +109,22 @@ def stage_page(level, progress, stage, stage_progress):
                 Stage.level_id == level.id, Stage.is_active.is_(True),
                 Stage.kind == 'stage', Stage.order_no <= stage.order_no)
         )
-    return render_template('stage.html', level=level, stage=stage, stage_progress=stage_progress, stage_no=stage_no)
-
+    game = None
+    if stage.is_playable:
+        game = {
+            'stage_id': stage.id,
+            'guide': level.guide or level.world,
+            'dialogue': stage.dialogue or [],
+            'task': stage.task,
+            'tip': stage.tip,
+            'hint_count': len(stage.hints or []),
+            'schema': describe_schema(stage.setup_sql),
+            'completed': stage_progress.status == 'completed',
+        }
+    return render_template(
+        'stage.html', level=level, stage=stage, stage_progress=stage_progress, stage_no=stage_no, game=game,
+        world_url=url_for('levels.level_hub', slug=level.slug),
+    )
 
 @levels_bp.route('/level/<slug>/outro')
 @login_required

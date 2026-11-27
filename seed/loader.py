@@ -1,5 +1,6 @@
 import json
 from pathlib import Path
+import re
 
 from sqlalchemy import select
 
@@ -50,7 +51,8 @@ def seed_levels():
 
 STAGES_FILE = Path(__file__).parent / 'stages.json'
 STAGE_FIELDS = ['order_no', 'kind', 'title', 'concept', 'story']
-STAGE_OPTIONAL = ['banner']
+STAGE_OPTIONAL = ['banner', 'task', 'tip', 'hints', 'dialogue', 'success_reply', 'wrong_reply', 'solution_sql', 'verify_sql']
+DATASETS_DIR = Path(__file__).parent / 'datasets'
 
 
 def seed_stages():
@@ -95,10 +97,21 @@ def seed_stages():
             setattr(stage, field, item[field])
         for field in STAGE_OPTIONAL:
             setattr(stage, field, item.get(field))
+        stage.check_mode = item.get('check_mode', 'select')                                                  # new
+        stage.setup_sql = load_dataset(item['dataset']) if item.get('dataset') else item.get('setup_sql')   # new
         stage.is_active = True
+      
 
     db.session.commit()
     return {'added': added, 'updated': updated, 'retired': retired}
+def load_dataset(name):
+    """Read the practice-table script for a world, for example seed/datasets/ledgerhold.sql."""
+    if not re.fullmatch(r'[a-z0-9_-]+', name):
+        raise ValueError("bad dataset name '{}'".format(name))
+    path = DATASETS_DIR / (name + '.sql')
+    if not path.exists():
+        raise ValueError("dataset '{}' was not found".format(name))
+    return path.read_text(encoding='utf-8')
 
 
 def seed_all():
